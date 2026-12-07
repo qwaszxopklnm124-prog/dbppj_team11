@@ -5,6 +5,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.List;
+import javax.swing.table.TableRowSorter;
+import java.util.Collections;
 
 public class MainFrame extends JFrame {
 
@@ -37,6 +39,12 @@ public class MainFrame extends JFrame {
     private final JLabel statusLabel = new JLabel("DB 연결 확인 중");
     private final JLabel countLabel = new JLabel("조회 결과: 0건");
 
+    // 촬영횟수 정렬 상태
+    private boolean ascending = true;
+
+    private final JButton sortButton =
+            new JButton("촬영횟수: 오름차순");
+
     // 촬영장소 조회 결과 테이블
     private final DefaultTableModel tableModel =
             new DefaultTableModel(
@@ -49,6 +57,14 @@ public class MainFrame extends JFrame {
                 @Override
                 public boolean isCellEditable(int row, int column) {
                     return false;
+                }
+
+                @Override
+                public Class<?> getColumnClass(int columnIndex) {
+                    if (columnIndex == 6) {
+                        return Integer.class;
+                    }
+                    return String.class;
                 }
             };
 
@@ -206,13 +222,34 @@ public class MainFrame extends JFrame {
         table.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION
         );
-        table.setAutoCreateRowSorter(true);
+        TableRowSorter<DefaultTableModel> sorter =
+                new TableRowSorter<>(tableModel);
+
+        table.setRowSorter(sorter);
+
+        // 촬영횟수 정렬은 버튼으로 제어
+        for (int i = 0; i < tableModel.getColumnCount(); i++) {
+            sorter.setSortable(i, false);
+        }
+
+        applyCountSort();
+
+        sortButton.addActionListener(e -> {
+            ascending = !ascending;
+            applyCountSort();
+        });
 
         table.getTableHeader().setReorderingAllowed(false);
         table.getColumnModel().getColumn(1).setPreferredWidth(230);
 
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+
+        bottom.add(countLabel, BorderLayout.WEST);
+        bottom.add(sortButton, BorderLayout.EAST);
+
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        panel.add(countLabel, BorderLayout.SOUTH);
+        panel.add(bottom, BorderLayout.SOUTH);
 
         // 선택한 장소ID를 사진 등록 영역에 자동 입력
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -230,6 +267,25 @@ public class MainFrame extends JFrame {
         });
 
         return panel;
+    }
+
+    // 촬영횟수 기준 정렬
+    private void applyCountSort() {
+        SortOrder order = ascending
+                ? SortOrder.ASCENDING
+                : SortOrder.DESCENDING;
+
+        table.getRowSorter().setSortKeys(
+                Collections.singletonList(
+                        new RowSorter.SortKey(6, order)
+                )
+        );
+
+        sortButton.setText(
+                ascending
+                        ? "촬영횟수: 오름차순"
+                        : "촬영횟수: 내림차순"
+        );
     }
 
     // 사진 정보 조회 결과 영역
