@@ -39,11 +39,11 @@ public class MainFrame extends JFrame {
     private final JLabel statusLabel = new JLabel("DB 연결 확인 중");
     private final JLabel countLabel = new JLabel("조회 결과: 0건");
 
-    // 촬영횟수 정렬 상태
-    private boolean ascending = true;
+    // 정렬 상태: 0(기본), 1(오름차순), 2(내림차순)
+    private int sortMode = 0;
 
     private final JButton sortButton =
-            new JButton("촬영횟수: 오름차순");
+            new JButton("기본 정렬");
 
     // 촬영장소 조회 결과 테이블
     private final DefaultTableModel tableModel =
@@ -244,7 +244,7 @@ public class MainFrame extends JFrame {
         applyCountSort();
 
         sortButton.addActionListener(e -> {
-            ascending = !ascending;
+            sortMode = (sortMode + 1) % 3;
             applyCountSort();
         });
 
@@ -278,22 +278,29 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    // 촬영횟수 기준 정렬
+    // 촬영장소 정렬 기준 변경
     private void applyCountSort() {
-        SortOrder order = ascending
-                ? SortOrder.ASCENDING
-                : SortOrder.DESCENDING;
+
+        int column = 0;
+        SortOrder order = SortOrder.ASCENDING;
+
+        if (sortMode == 1) {
+            column = 6;
+            sortButton.setText("촬영횟수: 오름차순");
+
+        } else if (sortMode == 2) {
+            column = 6;
+            order = SortOrder.DESCENDING;
+            sortButton.setText("촬영횟수: 내림차순");
+
+        } else {
+            sortButton.setText("기본 정렬");
+        }
 
         table.getRowSorter().setSortKeys(
                 Collections.singletonList(
-                        new RowSorter.SortKey(6, order)
+                        new RowSorter.SortKey(column, order)
                 )
-        );
-
-        sortButton.setText(
-                ascending
-                        ? "촬영횟수: 오름차순"
-                        : "촬영횟수: 내림차순"
         );
     }
 
