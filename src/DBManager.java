@@ -117,8 +117,38 @@ public class DBManager {
         return results;
     }
 
+    // 장소ID를 이용한 장소명 조회
+    public static String getLocationName(String locationId)
+            throws SQLException {
+
+        String sql =
+                "SELECT \"장소명\" FROM \"촬영장소\" " +
+                        "WHERE \"장소ID\" = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, locationId);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString(1);
+                }
+            }
+        }
+
+        return null;
+    }
+
     // 전체 사진 정보 조회
     public static List<Object[]> searchPhotos()
+            throws SQLException {
+
+        return searchPhotos("");
+    }
+
+    // 전체 또는 장소별 사진 정보 조회
+    public static List<Object[]> searchPhotos(String locationId)
             throws SQLException {
 
         String sql =
@@ -126,29 +156,40 @@ public class DBManager {
                         "\"카메라ID\", \"렌즈ID\", " +
                         "TO_CHAR(\"촬영일시\", 'YY/MM/DD'), " +
                         "\"ISO\", \"조리개값\", \"셔터스피드\" " +
-                        "FROM \"사진\" " +
-                        "ORDER BY \"사진ID\"";
+                        "FROM \"사진\" ";
+
+        if (!locationId.isEmpty()) {
+            sql += "WHERE \"장소ID\" = ? ";
+        }
+
+        sql += "ORDER BY \"사진ID\"";
 
         List<Object[]> results = new ArrayList<>();
 
         try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            while (rs.next()) {
-                Object[] row = new Object[9];
+            if (!locationId.isEmpty()) {
+                pstmt.setString(1, locationId);
+            }
 
-                row[0] = rs.getString(1);
-                row[1] = rs.getString(2);
-                row[2] = rs.getString(3);
-                row[3] = rs.getString(4);
-                row[4] = rs.getString(5);
-                row[5] = rs.getString(6);
-                row[6] = rs.getInt(7);
-                row[7] = rs.getDouble(8);
-                row[8] = rs.getString(9);
+            try (ResultSet rs = pstmt.executeQuery()) {
 
-                results.add(row);
+                while (rs.next()) {
+                    Object[] row = new Object[9];
+
+                    row[0] = rs.getString(1);
+                    row[1] = rs.getString(2);
+                    row[2] = rs.getString(3);
+                    row[3] = rs.getString(4);
+                    row[4] = rs.getString(5);
+                    row[5] = rs.getString(6);
+                    row[6] = rs.getInt(7);
+                    row[7] = rs.getDouble(8);
+                    row[8] = rs.getString(9);
+
+                    results.add(row);
+                }
             }
         }
 
