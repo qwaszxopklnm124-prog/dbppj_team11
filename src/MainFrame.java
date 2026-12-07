@@ -314,7 +314,7 @@ public class MainFrame extends JFrame {
         panel.add(new JScrollPane(photoTable), BorderLayout.CENTER);
         panel.add(bottom, BorderLayout.SOUTH);
 
-        // 선택한 사진ID를 입력 영역에 자동 입력
+        // 선택한 사진 정보를 입력 영역에 자동 입력
         photoTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()
                     && photoTable.getSelectedRow() >= 0) {
@@ -323,9 +323,16 @@ public class MainFrame extends JFrame {
                         photoTable.getSelectedRow()
                 );
 
-                photoIdField.setText(
-                        photoTableModel.getValueAt(row, 0).toString()
-                );
+                JTextField[] fields = {
+                        photoIdField, userIdField, locationIdField,
+                        cameraIdField, lensIdField, dateField,
+                        isoField, apertureField, shutterField
+                };
+
+                for (int i = 0; i < fields.length; i++) {
+                    Object value = photoTableModel.getValueAt(row, i);
+                    fields[i].setText(value == null ? "" : value.toString());
+                }
             }
         });
 
