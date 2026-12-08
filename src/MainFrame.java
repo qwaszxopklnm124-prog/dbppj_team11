@@ -5,6 +5,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.List;
+import javax.swing.table.TableRowSorter;
+import java.util.Collections;
 
 public class MainFrame extends JFrame {
 
@@ -37,6 +39,12 @@ public class MainFrame extends JFrame {
     private final JLabel statusLabel = new JLabel("DB 연결 확인 중");
     private final JLabel countLabel = new JLabel("조회 결과: 0건");
 
+    // 정렬 상태: 0(기본), 1(오름차순), 2(내림차순)
+    private int sortMode = 0;
+
+    private final JButton sortButton =
+            new JButton("기본 정렬");
+
     // 촬영장소 조회 결과 테이블
     private final DefaultTableModel tableModel =
             new DefaultTableModel(
@@ -49,6 +57,14 @@ public class MainFrame extends JFrame {
                 @Override
                 public boolean isCellEditable(int row, int column) {
                     return false;
+                }
+
+                @Override
+                public Class<?> getColumnClass(int columnIndex) {
+                    if (columnIndex == 6) {
+                        return Integer.class;
+                    }
+                    return String.class;
                 }
             };
 
@@ -73,6 +89,15 @@ public class MainFrame extends JFrame {
 
     private final JLabel photoCountLabel =
             new JLabel("조회 결과: 0건");
+
+    // 장소별 사진 검색
+    private final JTextField photoLocationSearchField =
+            new JTextField(10);
+
+    private final JLabel photoLocationNameLabel =
+            new JLabel("장소명: 전체 촬영 장소");
+
+    private String selectedPhotoLocation = "";
 
     private final JTabbedPane tabbedPane = new JTabbedPane();
 
@@ -206,13 +231,34 @@ public class MainFrame extends JFrame {
         table.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION
         );
-        table.setAutoCreateRowSorter(true);
+        TableRowSorter<DefaultTableModel> sorter =
+                new TableRowSorter<>(tableModel);
+
+        table.setRowSorter(sorter);
+
+        // 촬영횟수 정렬은 버튼으로 제어
+        for (int i = 0; i < tableModel.getColumnCount(); i++) {
+            sorter.setSortable(i, false);
+        }
+
+        applyCountSort();
+
+        sortButton.addActionListener(e -> {
+            sortMode = (sortMode + 1) % 3;
+            applyCountSort();
+        });
 
         table.getTableHeader().setReorderingAllowed(false);
         table.getColumnModel().getColumn(1).setPreferredWidth(230);
 
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+
+        bottom.add(countLabel, BorderLayout.WEST);
+        bottom.add(sortButton, BorderLayout.EAST);
+
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        panel.add(countLabel, BorderLayout.SOUTH);
+        panel.add(bottom, BorderLayout.SOUTH);
 
         // 선택한 장소ID를 사진 등록 영역에 자동 입력
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -232,6 +278,32 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
+    // 촬영장소 정렬 기준 변경
+    private void applyCountSort() {
+
+        int column = 0;
+        SortOrder order = SortOrder.ASCENDING;
+
+        if (sortMode == 1) {
+            column = 6;
+            sortButton.setText("촬영횟수: 오름차순");
+
+        } else if (sortMode == 2) {
+            column = 6;
+            order = SortOrder.DESCENDING;
+            sortButton.setText("촬영횟수: 내림차순");
+
+        } else {
+            sortButton.setText("기본 정렬");
+        }
+
+        table.getRowSorter().setSortKeys(
+                Collections.singletonList(
+                        new RowSorter.SortKey(column, order)
+                )
+        );
+    }
+
     // 사진 정보 조회 결과 영역
     private JPanel createPhotoTablePanel() {
         JPanel panel = createSection("사진 정보 조회 결과");
@@ -246,6 +318,41 @@ public class MainFrame extends JFrame {
 
         photoTable.getTableHeader().setReorderingAllowed(false);
 
+        // 장소별 사진 검색 영역
+        JPanel searchPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT)
+        );
+        searchPanel.setOpaque(false);
+
+        JButton locationSearchButton =
+                new JButton("장소별 조회");
+
+        JButton allPhotoButton =
+                new JButton("전체 조회");
+
+        searchPanel.add(new JLabel("장소ID"));
+        searchPanel.add(photoLocationSearchField);
+        searchPanel.add(locationSearchButton);
+        searchPanel.add(allPhotoButton);
+        searchPanel.add(photoLocationNameLabel);
+
+        panel.add(searchPanel, BorderLayout.NORTH);
+
+        // 장소별 사진 조회
+        locationSearchButton.addActionListener(e -> searchPhotosByLocation());
+
+        // Enter 키로 조회
+        photoLocationSearchField.addActionListener(e -> searchPhotosByLocation());
+
+        // 전체 사진 조회
+        allPhotoButton.addActionListener(e -> {
+            selectedPhotoLocation = "";
+            photoLocationSearchField.setText("");
+            photoLocationNameLabel.setText("장소명: 전체 촬영 장소");
+
+            refreshPhotoTable();
+        });
+
         JButton refreshButton = new JButton("사진 목록 새로고침");
 
         refreshButton.addActionListener(e -> refreshPhotoTable());
@@ -258,7 +365,7 @@ public class MainFrame extends JFrame {
         panel.add(new JScrollPane(photoTable), BorderLayout.CENTER);
         panel.add(bottom, BorderLayout.SOUTH);
 
-        // 선택한 사진ID를 입력 영역에 자동 입력
+        // 선택한 사진 정보를 입력 영역에 자동 입력
         photoTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()
                     && photoTable.getSelectedRow() >= 0) {
@@ -267,9 +374,16 @@ public class MainFrame extends JFrame {
                         photoTable.getSelectedRow()
                 );
 
-                photoIdField.setText(
-                        photoTableModel.getValueAt(row, 0).toString()
-                );
+                JTextField[] fields = {
+                        photoIdField, userIdField, locationIdField,
+                        cameraIdField, lensIdField, dateField,
+                        isoField, apertureField, shutterField
+                };
+
+                for (int i = 0; i < fields.length; i++) {
+                    Object value = photoTableModel.getValueAt(row, i);
+                    fields[i].setText(value == null ? "" : value.toString());
+                }
             }
         });
 
@@ -412,10 +526,48 @@ public class MainFrame extends JFrame {
         }
     }
 
+    // 장소별 사진 조회 처리
+    private void searchPhotosByLocation() {
+
+        String locationId =
+                photoLocationSearchField.getText().trim();
+
+        if (locationId.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this, "장소ID를 입력해주세요."
+            );
+            return;
+        }
+
+        try {
+            String locationName =
+                    DBManager.getLocationName(locationId);
+
+            if (locationName == null) {
+                JOptionPane.showMessageDialog(
+                        this, "존재하지 않는 장소ID입니다."
+                );
+                return;
+            }
+
+            selectedPhotoLocation = locationId;
+
+            photoLocationNameLabel.setText(
+                    "장소명: " + locationName
+            );
+
+            refreshPhotoTable();
+
+        } catch (SQLException e) {
+            showError(e);
+        }
+    }
+
     // 사진 정보 조회 결과 새로고침
     private void refreshPhotoTable() {
         try {
-            List<Object[]> results = DBManager.searchPhotos();
+            List<Object[]> results =
+                    DBManager.searchPhotos(selectedPhotoLocation);
 
             photoTableModel.setRowCount(0);
 
